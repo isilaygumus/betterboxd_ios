@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../../api_service.dart';
 import '../../auth_service.dart';
 import 'register_screen.dart';
-import '../profile_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -41,14 +40,14 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
 
       if (user != null) {
-        AuthService.login(user);
+        await AuthService.login(user);
         
       } else {
         _showMessage('Kullanıcı adı/e-posta veya şifre hatalı');
       }
     } catch (e) {
       if (!mounted) return;
-      _showMessage('Sunucuya bağlanılamadı');
+      _showMessage( e is ApiException ? e.message : 'Sunucuya bağlanılamadı');
     } finally {
       if (mounted) setState(() => _loading = false);
     }

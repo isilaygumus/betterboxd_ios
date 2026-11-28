@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
+import 'auth_service.dart';
 import 'genre.dart';
 import 'movie.dart';
-import 'package:flutter/foundation.dart';
 
 class ApiException implements Exception {
   final String message;
@@ -19,6 +19,11 @@ static const String baseUrl = 'http://10.0.2.2:5277';
   static const Duration _timeout = Duration(seconds: 10);
   static const Map<String, String> _headers = {'Content-Type': 'application/json'};
 
+  static Map<String, String> get _authHeaders => {
+    ..._headers,
+    if (AuthService.token != null)
+      'Authorization': 'Bearer ${AuthService.token}',
+  };
 
   Future<dynamic> _get(String path, [Map<String, String>? query]) async {
     var uri = Uri.parse('$baseUrl$path');
@@ -27,7 +32,7 @@ static const String baseUrl = 'http://10.0.2.2:5277';
     }
 
     try {
-      final response = await http.get(uri).timeout(_timeout);
+      final response = await http.get(uri, headers: _authHeaders).timeout(_timeout);
       if (response.statusCode == 200) {
         return jsonDecode(response.body);
       }

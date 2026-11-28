@@ -77,22 +77,32 @@ class _RegisterScreenState extends State<RegisterScreen> {
     setState(() => _loading = true);
 
     try {
-      final user = await ApiService().registerUser(
-        _usernameController.text.trim(), 
-        _emailController.text.trim(), 
-        _passwordController.text,
-        );
+      final api = ApiService();
+      final email = _emailController.text.trim();
+      final password = _passwordController.text;
 
+      // 1) Hesabı oluştur
+      await api.registerUser(_usernameController.text.trim(), email, password);
+
+      // 2) Token almak için hemen giriş yap
+      final response = await api.login(email, password);
       if (!mounted) return;
 
-      AuthService.login(user);
+      if (response == null) {
+        _showMessage('Kayıt tamamlandı, lütfen giriş yap.');
+        Navigator.pop(context);
+        return;
+      }
+
+      await AuthService.login(response);
+      if (!mounted) return;
       _showMessage('Hoş geldin, ${AuthService.userName}!');
       Navigator.pop(context);
 
     } catch (e) {
       if (!mounted) return;
-      _showMessage('Sunucuya bağlanılamadı');
-      
+      _showMessage(e is ApiException ? e.message : 'Sunucuya bağlanılamadı');
+
     } finally {
       if (mounted) setState(() => _loading = false);
     }
