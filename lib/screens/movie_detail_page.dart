@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../api_service.dart';
+import '../auth_service.dart';
 import '../movie.dart';
+import '../review.dart';
 
 class MovieDetailPage extends StatefulWidget {
   final int movieId;
@@ -11,16 +13,80 @@ class MovieDetailPage extends StatefulWidget {
 }
 
 class _MovieDetailPageState extends State<MovieDetailPage> {
+  final _api = ApiService();
   late Future<Movie> _movie;
+  late Future<List<Review>> _reviews;
 
   @override
   void initState() {
     super.initState();
-    _movie = ApiService().getMovie(widget.movieId);
+    _load();
   }
 
-  void _reload() {
-    setState(() => _movie = ApiService().getMovie(widget.movieId));
+  // Yorum değişince filmin puanı da değişir, ikisini birlikte yeniliyoruz
+  void _load() {
+    _movie = _api.getMovie(widget.movieId);
+    _reviews = _api.getReviews(widget.movieId);
+  }
+
+  void _reload() => setState(_load);
+
+  void _showMessage(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  // Yorum ekleme veya düzenleme formunu açar
+  Future<void> _openForm([Review? existing]) async {
+    final result = await showModalBottomSheet<(double, String?)>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _ReviewForm(existing: existing),
+    );
+    if (result == null || !mounted) return;
+
+    final (rating, comment) = result;
+    try {
+      if (existing == null) {
+        await _api.addReview(widget.movieId, rating, comment);
+        _showMessage('Yorumun eklendi.');
+      } else {
+        await _api.updateReview(existing.id, rating, comment);
+        _showMessage('Yorumun güncellendi.');
+      }
+      _reload();
+    } on ApiException catch (e) {
+      _showMessage(e.message);
+      if (mounted) _reload(); // ör. oturum düştüyse buton durumu güncellensin
+    }
+  }
+
+  Future<void> _delete(Review review) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Yorumu sil'),
+        content: const Text('Yorumun silinecek. Emin misin?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Vazgeç')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Sil')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    try {
+      await _api.deleteReview(review.id);
+      _showMessage('Yorumun silindi.');
+      _reload();
+    } on ApiException catch (e) {
+      _showMessage(e.message);
+      if (mounted) _reload(); // ör. oturum düştüyse buton durumu güncellensin
+    }
   }
 
   @override
@@ -134,7 +200,7 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
         Text(movie.director, style: const TextStyle(fontSize: 16)),
         const SizedBox(height: 24),
 
-        // YORUMLAR: Kişi 2 yorum listesi ve yorum formunu buraya ekleyecek
+        // Yorumlar
         const Text('YORUMLAR',
             style: TextStyle(
                 fontSize: 12,
@@ -142,9 +208,187 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
                 color: Colors.grey,
                 letterSpacing: 1.0)),
         const SizedBox(height: 8),
-        const Text('Yorumlar yakında.',
-            style: TextStyle(color: Colors.white70)),
+        FutureBuilder<List<Review>>(
+          future: _reviews,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            if (snapshot.hasError) {
+              return Text('${snapshot.error}',
+                  style: const TextStyle(color: Colors.white70));
+            }
+            return _buildReviews(snapshot.data!);
+          },
+        ),
       ],
+    );
+  }
+
+  Widget _buildReviews(List<Review> reviews) {
+    final myId = AuthService.currentUser.value?['id'];
+    final hasMine = reviews.any((r) => r.userId == myId);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!AuthService.isLoggedIn)
+          const Text('Yorum yapmak için Profil sekmesinden giriş yap.',
+              style: TextStyle(color: Colors.white70))
+        else if (!hasMine)
+          FilledButton.icon(
+            onPressed: () => _openForm(),
+            icon: const Icon(Icons.rate_review),
+            label: const Text('Yorum yaz'),
+          ),
+        const SizedBox(height: 8),
+        if (reviews.isEmpty)
+          const Text('Henüz yorum yok. İlk yorumu sen yaz!',
+              style: TextStyle(color: Colors.white70)),
+        for (final r in reviews)
+          Card(
+            child: ListTile(
+              title: Row(
+                children: [
+                  Flexible(
+                    child: Text(r.userName, overflow: TextOverflow.ellipsis),
+                  ),
+                  const SizedBox(width: 8),
+                  _Stars(r.rating),
+                ],
+              ),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (r.comment != null && r.comment!.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(r.comment!),
+                    ),
+                  const SizedBox(height: 4),
+                  Text(_formatDate(r.createdAt),
+                      style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                ],
+              ),
+              trailing: r.userId == myId
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Düzenle',
+                          icon: const Icon(Icons.edit),
+                          onPressed: () => _openForm(r),
+                        ),
+                        IconButton(
+                          tooltip: 'Sil',
+                          icon: const Icon(Icons.delete),
+                          onPressed: () => _delete(r),
+                        ),
+                      ],
+                    )
+                  : null,
+            ),
+          ),
+      ],
+    );
+  }
+
+  String _formatDate(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}';
+}
+
+// Yarım yıldızlı puan gösterimi (ör. 3,5)
+class _Stars extends StatelessWidget {
+  final double rating;
+  const _Stars(this.rating);
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: List.generate(5, (i) {
+        final icon = rating >= i + 1
+            ? Icons.star
+            : rating >= i + 0.5
+                ? Icons.star_half
+                : Icons.star_border;
+        return Icon(icon, size: 16, color: color);
+      }),
+    );
+  }
+}
+
+// Yorum ekleme/düzenleme formu. (puan, yorum) döndürür.
+class _ReviewForm extends StatefulWidget {
+  final Review? existing;
+  const _ReviewForm({this.existing});
+
+  @override
+  State<_ReviewForm> createState() => _ReviewFormState();
+}
+
+class _ReviewFormState extends State<_ReviewForm> {
+  late double _rating = widget.existing?.rating ?? 3;
+  late final _comment = TextEditingController(text: widget.existing?.comment);
+
+  @override
+  void dispose() {
+    _comment.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      // Klavye açılınca form yukarı kaysın
+      padding: EdgeInsets.fromLTRB(
+          16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(widget.existing == null ? 'Yorum yaz' : 'Yorumu düzenle',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              _Stars(_rating),
+              const SizedBox(width: 8),
+              Text(_rating.toStringAsFixed(1).replaceAll('.', ',')),
+            ],
+          ),
+          // 0,5 ile 5 arası, yarım adımlarla
+          Slider(
+            value: _rating,
+            min: 0.5,
+            max: 5,
+            divisions: 9,
+            label: _rating.toStringAsFixed(1).replaceAll('.', ','),
+            onChanged: (v) => setState(() => _rating = v),
+          ),
+          TextField(
+            controller: _comment,
+            maxLength: 1000,
+            maxLines: 4,
+            decoration: const InputDecoration(
+              hintText: 'Film hakkında ne düşünüyorsun? (isteğe bağlı)',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: () {
+              final text = _comment.text.trim();
+              Navigator.pop(context, (_rating, text.isEmpty ? null : text));
+            },
+            child: const Text('Kaydet'),
+          ),
+        ],
+      ),
     );
   }
 }

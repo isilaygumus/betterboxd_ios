@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'auth_service.dart';
 import 'genre.dart';
 import 'movie.dart';
+import 'review.dart';
 
 class ApiException implements Exception {
   final String message;
@@ -109,11 +110,66 @@ static const String baseUrl = 'http://10.0.2.2:5277';
     throw ApiException(_parseError(response.body));
   }
 
-  String _parseError(String body){
+  Future<List<Review>> getReviews(int movieId) async {
+    final data = await _get('/api/reviews', {'movieId': '$movieId'}) as List;
+    return data.map((e) => Review.fromJson(e)).toList();
+  }
+
+  Future<void> addReview(int movieId, double rating, String? comment) => 
+    _send('POST', '/api/reviews',
+    {'movieId': movieId, 'rating': rating, 'comment': comment});
+
+  Future<void> updateReview(int id, double rating, String? comment) => 
+    _send('PUT', '/api/reviews/$id', {'rating': rating, 'comment': comment});
+
+  Future<void> deleteReview(int id) => _send('DELETE', '/api/reviews/$id');
+
+  // Token gerektiren POST/PUT/DELETE istekleri
+  Future<void> _send(String method, String path, [Object? body]) async {
+    if (!AuthService.isLoggedIn) {
+      throw ApiException('Bu işlem için giriş yapmalısınız.');
+    }
+    final uri = Uri.parse('$baseUrl$path');
+    final encoded = body == null ? null : jsonEncode(body);
+
+    final http.Response response;
+    try {
+      final request = switch (method) {
+        'POST' => http.post(uri, headers: _authHeaders, body: encoded),
+        'PUT' => http.put(uri, headers: _authHeaders, body: encoded),
+        _ => http.delete(uri, headers: _authHeaders),
+      };
+      response = await request.timeout(_timeout);
+    } on TimeoutException {
+      throw ApiException('Sunucu yanıt vermedi. API çalışıyor mu, adres doğru mu?');
+    } on SocketException {
+      throw ApiException('Bağlantı kurulamadı. İnternetinizi ve API adresini kontrol edin.');
+    } on http.ClientException {
+      throw ApiException('Bağlantı kurulamadı. İnternetinizi ve API adresini kontrol edin.');
+    }
+
+    if (response.statusCode >= 200 && response.statusCode < 300) return;
+
+    if (response.statusCode == 401) {
+      await AuthService.logout(); // token geçersiz veya süresi dolmuş
+      throw ApiException('Oturumunuzun süresi doldu, lütfen tekrar giriş yapın.');
+    }
+    throw ApiException(switch (response.statusCode) {
+      403 => _parseError(response.body, 'Bu işlem için yetkiniz yok.'),
+      404 => 'Kayıt bulunamadı.',
+      _ => _parseError(response.body, 'Bir hata oluştu (${response.statusCode}).'),
+    });
+  }
+
+  String _parseError(String body,
+      [String fallback = 'Kayıt sırasında bir hata oluştu.']){
     try{
       final data = jsonDecode(body);
 
       if (data is List) return data.join('\n');
+
+      // ReviewsController hataları: { "error": "..." }
+      if (data is Map && data['error'] is String) return data['error'];
 
       if (data is Map && data['errors'] is Map){
         final messages = (data['errors'] as Map)
@@ -131,6 +187,6 @@ static const String baseUrl = 'http://10.0.2.2:5277';
       if (body.isNotEmpty) return body;
     }
 
-    return 'Kayıt sırasında bir hata oluştu.';
+    return fallback;
   }
 }
