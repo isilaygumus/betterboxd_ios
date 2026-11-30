@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../api_service.dart';
 import '../movie.dart';
@@ -12,33 +13,39 @@ class SearchScreen extends StatefulWidget {
 
 class _SearchScreenState extends State<SearchScreen> {
   final _controller = TextEditingController();
-  late Future<List<Movie>> _movies;
+  Future<List<Movie>>? _movies;
   String _query = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _movies = ApiService().getMovies();
-  }
+  Timer? _debounce;
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
-  void _reload() => setState(() => _movies = ApiService().getMovies());
+  // Arama metnini API'ye gönderir (search parametresi ile)
+  void _reload() {
+    final q = _query.trim();
+    setState(() => _movies = q.length < 2 ? null : ApiService().getMovies(search: q));
+  }
 
-  // Film adı, yönetmen, tür veya yıla göre filtreler
+  // Film adının veya yönetmen adının herhangi bir kelimesi
+  // yazılan harflerle başlıyorsa eşleşir (en az 2 harf gerekir)
   List<Movie> _filter(List<Movie> movies) {
     final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return [];
-    return movies.where((m) {
-      return m.title.toLowerCase().contains(q) ||
-          m.director.toLowerCase().contains(q) ||
-          m.genre.toLowerCase().contains(q) ||
-          m.year.toString().contains(q);
-    }).toList();
+    bool startsWith(String text) =>
+        text.toLowerCase().split(' ').any((word) => word.startsWith(q));
+    return movies
+        .where((m) => startsWith(m.title) || startsWith(m.director))
+        .toList();
+  }
+
+  // Her tuşta değil, yazma bitince (400 ms) istek atar
+  void _onChanged(String value) {
+    setState(() => _query = value);
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), _reload);
   }
 
   @override
@@ -54,7 +61,7 @@ class _SearchScreenState extends State<SearchScreen> {
             child: TextField(
               controller: _controller,
               textInputAction: TextInputAction.search,
-              onChanged: (value) => setState(() => _query = value),
+              onChanged: _onChanged,
               decoration: InputDecoration(
                 hintText: 'Film, yönetmen, tür veya yıl ara',
                 prefixIcon: const Icon(Icons.search),
@@ -64,7 +71,11 @@ class _SearchScreenState extends State<SearchScreen> {
                         icon: const Icon(Icons.close),
                         onPressed: () {
                           _controller.clear();
-                          setState(() => _query = '');
+                          _debounce?.cancel();
+                          setState(() {
+                            _query = '';
+                            _movies = null;
+                          });
                         },
                       ),
                 filled: true,
@@ -81,6 +92,12 @@ class _SearchScreenState extends State<SearchScreen> {
             child: FutureBuilder<List<Movie>>(
               future: _movies,
               builder: (context, snapshot) {
+                if (_query.trim().length < 2) {
+                  return const Center(
+                    child: Text('Aramak için yazmaya başlayın.',
+                        style: TextStyle(color: Colors.grey)),
+                  );
+                }
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
                 }
@@ -103,14 +120,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   );
                 }
 
-                if (_query.trim().isEmpty) {
-                  return const Center(
-                    child: Text('Aramak için yazmaya başlayın.',
-                        style: TextStyle(color: Colors.grey)),
-                  );
-                }
-
-                final results = _filter(snapshot.data!);
+                final results = _filter(snapshot.data ?? []);
                 if (results.isEmpty) {
                   return Center(
                     child: Text('"${_query.trim()}" için sonuç bulunamadı.',
