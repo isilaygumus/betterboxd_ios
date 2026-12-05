@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'auth_service.dart';
 import 'genre.dart';
 import 'movie.dart';
+import 'movie_input.dart';
 import 'review.dart';
 import 'watchlist_item.dart';
 
@@ -56,7 +57,7 @@ static const String baseUrl = 'http://10.0.2.2:5277';
     }
   }
 
-  // search: arama (web tarafında üçüncü kişi ekliyor, şimdilik yoksayılır)
+  
   Future<List<Movie>> getMovies({String? search, int? genreId}) async {
     final query = <String, String>{};
     if (genreId != null) query['genreId'] = genreId.toString();
@@ -138,6 +139,17 @@ static const String baseUrl = 'http://10.0.2.2:5277';
 
   Future<void> removeFromWatchlist(int movieId) =>
     _send('DELETE', '/api/watchlist/$movieId');
+
+  // ---------- FİLM YÖNETİMİ (yalnızca Admin) ----------
+  // API admin değilse 403, giriş yoksa 401 döner; mesajlar _send içinde Türkçeleşir.
+
+  Future<void> createMovie(MovieInput input) =>
+    _send('POST', '/api/movies', input.toJson());
+
+  Future<void> updateMovie(int id, MovieInput input) =>
+    _send('PUT', '/api/movies/$id', input.toJson());
+
+  Future<void> deleteMovie(int id) => _send('DELETE', '/api/movies/$id');
 
   // Token gerektiren POST/PUT/DELETE istekleri
   Future<void> _send(String method, String path, [Object? body]) async {
