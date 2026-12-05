@@ -6,6 +6,7 @@ import 'auth_service.dart';
 import 'genre.dart';
 import 'movie.dart';
 import 'review.dart';
+import 'watchlist_item.dart';
 
 class ApiException implements Exception {
   final String message;
@@ -123,6 +124,20 @@ static const String baseUrl = 'http://10.0.2.2:5277';
     _send('PUT', '/api/reviews/$id', {'rating': rating, 'comment': comment});
 
   Future<void> deleteReview(int id) => _send('DELETE', '/api/reviews/$id');
+
+  Future<List<WatchlistItem>> getWatchlist() async {
+    if (!AuthService.isLoggedIn) {
+      throw ApiException('Bu işlem için giriş yapmalısınız.');
+    }
+    final data = await _get('/api/watchlist') as List;
+    return data.map((e) => WatchlistItem.fromJson(e)).toList();
+  }
+
+  Future<void> addToWatchlist(int movieId) =>
+    _send('POST', '/api/watchlist/$movieId');
+
+  Future<void> removeFromWatchlist(int movieId) =>
+    _send('DELETE', '/api/watchlist/$movieId');
 
   // Token gerektiren POST/PUT/DELETE istekleri
   Future<void> _send(String method, String path, [Object? body]) async {
