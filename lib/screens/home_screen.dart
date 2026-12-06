@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../api_service.dart';
 import '../movie.dart';
+import '../debug_crud_test.dart'; // sonra silicez test için
 //import 'movie_list_page.dart';
 import 'movie_detail_page.dart';
 
@@ -50,6 +51,10 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: const Icon(Icons.notifications_none),
             onPressed: () {},
           ),
+          IconButton( // sonra silicez test için
+  icon: const Icon(Icons.bug_report),
+  onPressed: debugCrudTest,
+),
         ],
       ),
       body: FutureBuilder<List<Movie>>(

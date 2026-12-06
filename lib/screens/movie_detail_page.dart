@@ -16,6 +16,7 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
   final _api = ApiService();
   late Future<Movie> _movie;
   late Future<List<Review>> _reviews;
+  late Future<bool> _inWatchlist;
 
   @override
   void initState() {
@@ -27,9 +28,40 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
   void _load() {
     _movie = _api.getMovie(widget.movieId);
     _reviews = _api.getReviews(widget.movieId);
+    _inWatchlist = _loadWatchlistState();
   }
 
   void _reload() => setState(_load);
+
+  // API'de "bu film listede mi" uç noktası yok, listeyi çekip bakıyoruz
+  Future<bool> _loadWatchlistState() async {
+    if (!AuthService.isLoggedIn) return false;
+    try {
+      final items = await _api.getWatchlist();
+      return items.any((i) => i.movieId == widget.movieId);
+    } on ApiException {
+      return false;
+    }
+  }
+
+  void _reloadWatchlistState() =>
+      setState(() => _inWatchlist = _loadWatchlistState());
+
+  Future<void> _toggleWatchlist(bool inList) async {
+    try {
+      if (inList) {
+        await _api.removeFromWatchlist(widget.movieId);
+        _showMessage('Film izleme listenden çıkarıldı.');
+      } else {
+        await _api.addToWatchlist(widget.movieId);
+        _showMessage('Film izleme listene eklendi.');
+      }
+    } on ApiException catch (e) {
+      _showMessage(e.message);
+    }
+    // Hata da olsa buton gerçek durumu göstersin
+    if (mounted) _reloadWatchlistState();
+  }
 
   void _showMessage(String text) {
     if (!mounted) return;
@@ -187,6 +219,10 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
                 style: const TextStyle(fontSize: 16)),
           ],
         ),
+        const SizedBox(height: 12),
+
+        // İzleme listesi
+        _buildWatchlistButton(),
         const SizedBox(height: 16),
 
         // Yönetmen
@@ -225,6 +261,47 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
           },
         ),
       ],
+    );
+  }
+
+  // İzleme listesine ekle / çıkar düğmesi
+  Widget _buildWatchlistButton() {
+    if (!AuthService.isLoggedIn) {
+      return const Text(
+        'İzleme listesine eklemek için Profil sekmesinden giriş yap.',
+        style: TextStyle(color: Colors.white70),
+      );
+    }
+
+    return FutureBuilder<bool>(
+      future: _inWatchlist,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const SizedBox(
+            height: 40,
+            child: Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          );
+        }
+
+        final inList = snapshot.data ?? false;
+        return inList
+            ? OutlinedButton.icon(
+                onPressed: () => _toggleWatchlist(true),
+                icon: const Icon(Icons.bookmark_added),
+                label: const Text('İzleme listemde · Çıkar'),
+              )
+            : FilledButton.icon(
+                onPressed: () => _toggleWatchlist(false),
+                icon: const Icon(Icons.bookmark_add_outlined),
+                label: const Text('İzleme listeme ekle'),
+              );
+      },
     );
   }
 
