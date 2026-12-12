@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import '../api_service.dart';
 import '../auth_service.dart';
 import '../movie.dart';
+import '../movie_status.dart';
 import '../review.dart';
+import '../widgets/add_to_list_sheet.dart';
+import '../widgets/watched_sheet.dart';
 
 class MovieDetailPage extends StatefulWidget {
   final int movieId;
@@ -16,7 +19,7 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
   final _api = ApiService();
   late Future<Movie> _movie;
   late Future<List<Review>> _reviews;
-  late Future<bool> _inWatchlist;
+  late Future<MovieStatus> _status;
 
   @override
   void initState() {
@@ -28,24 +31,22 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
   void _load() {
     _movie = _api.getMovie(widget.movieId);
     _reviews = _api.getReviews(widget.movieId);
-    _inWatchlist = _loadWatchlistState();
+    _status = _loadStatus();
   }
 
   void _reload() => setState(_load);
 
-  // API'de "bu film listede mi" uç noktası yok, listeyi çekip bakıyoruz
-  Future<bool> _loadWatchlistState() async {
-    if (!AuthService.isLoggedIn) return false;
+  // Düğmelerin durumu (izlendi, favori, izleme listesi, listede mi); giriş yoksa hepsi kapalı
+  Future<MovieStatus> _loadStatus() async {
+    if (!AuthService.isLoggedIn) return const MovieStatus();
     try {
-      final items = await _api.getWatchlist();
-      return items.any((i) => i.movieId == widget.movieId);
+      return await _api.getMovieStatus(widget.movieId);
     } on ApiException {
-      return false;
+      return const MovieStatus();
     }
   }
 
-  void _reloadWatchlistState() =>
-      setState(() => _inWatchlist = _loadWatchlistState());
+  void _reloadStatus() => setState(() => _status = _loadStatus());
 
   Future<void> _toggleWatchlist(bool inList) async {
     try {
@@ -59,38 +60,61 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
     } on ApiException catch (e) {
       _showMessage(e.message);
     }
-    // Hata da olsa buton gerçek durumu göstersin
-    if (mounted) _reloadWatchlistState();
+    // Hata da olsa düğme gerçek durumu göstersin
+    if (mounted) _reloadStatus();
+  }
+
+  // Favori: en fazla 4 film, profilin en üstünde
+  Future<void> _toggleFavorite(bool isFavorite) async {
+    try {
+      if (isFavorite) {
+        await _api.removeFavorite(widget.movieId);
+        _showMessage('Film favorilerinden çıkarıldı.');
+      } else {
+        await _api.addFavorite(widget.movieId);
+        _showMessage('Film favorilerine eklendi.');
+      }
+    } on ApiException catch (e) {
+      _showMessage(e.message);
+    }
+    if (mounted) _reloadStatus();
+  }
+
+  // İzlendi kartı: puan ve yorum isteğe bağlı; yorum varsa sadece gösterilir
+  Future<void> _openWatched(MovieStatus status) async {
+    Review? mine;
+    try {
+      final myId = AuthService.currentUser.value?['id'];
+      for (final r in await _reviews) {
+        if (r.userId == myId) mine = r;
+      }
+    } catch (_) {
+      // Yorumlar yüklenemediyse kart yine de açılsın
+    }
+    if (!mounted) return;
+
+    final message = await showWatchedSheet(
+      context,
+      movieId: widget.movieId,
+      isWatched: status.isWatched,
+      myReview: mine,
+    );
+    if (message == null) return;
+    _showMessage(message);
+    _reload(); // puan değişmiş olabilir: film, yorumlar ve düğmeler yenilensin
+  }
+
+  // Listeye ekle penceresi: birden fazla liste seçilebilir, yeni liste de açılabilir
+  Future<void> _openAddToList() async {
+    final message = await showAddToListSheet(context, widget.movieId);
+    if (message == null) return;
+    _showMessage(message);
+    _reloadStatus();
   }
 
   void _showMessage(String text) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-  }
-
-  // Yorum ekleme veya düzenleme formunu açar
-  Future<void> _openForm([Review? existing]) async {
-    final result = await showModalBottomSheet<(double, String?)>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _ReviewForm(existing: existing),
-    );
-    if (result == null || !mounted) return;
-
-    final (rating, comment) = result;
-    try {
-      if (existing == null) {
-        await _api.addReview(widget.movieId, rating, comment);
-        _showMessage('Yorumun eklendi.');
-      } else {
-        await _api.updateReview(existing.id, rating, comment);
-        _showMessage('Yorumun güncellendi.');
-      }
-      _reload();
-    } on ApiException catch (e) {
-      _showMessage(e.message);
-      if (mounted) _reload(); // ör. oturum düştüyse buton durumu güncellensin
-    }
   }
 
   Future<void> _delete(Review review) async {
@@ -221,8 +245,8 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
         ),
         const SizedBox(height: 12),
 
-        // İzleme listesi
-        _buildWatchlistButton(),
+        // İzlendi · Favori · İzleme listesi · Listeye ekle (web'deki panelin aynısı)
+        _buildActions(),
         const SizedBox(height: 16),
 
         // Yönetmen
@@ -264,66 +288,84 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
     );
   }
 
-  // İzleme listesine ekle / çıkar düğmesi
-  Widget _buildWatchlistButton() {
+  // Eylem paneli: dört eşit düğme, seçili olan renkli (web ile aynı renkler)
+  Widget _buildActions() {
     if (!AuthService.isLoggedIn) {
       return const Text(
-        'İzleme listesine eklemek için Profil sekmesinden giriş yap.',
+        'İzlendi, favori ve listeler için Profil sekmesinden giriş yap.',
         style: TextStyle(color: Colors.white70),
       );
     }
 
-    return FutureBuilder<bool>(
-      future: _inWatchlist,
+    return FutureBuilder<MovieStatus>(
+      future: _status,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const SizedBox(
-            height: 40,
-            child: Center(
-              child: SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
-          );
-        }
+        final s = snapshot.data;
+        final ready = s != null;
+        final status = s ?? const MovieStatus();
 
-        final inList = snapshot.data ?? false;
-        return inList
-            ? OutlinedButton.icon(
-                onPressed: () => _toggleWatchlist(true),
-                icon: const Icon(Icons.bookmark_added),
-                label: const Text('İzleme listemde · Çıkar'),
-              )
-            : FilledButton.icon(
-                onPressed: () => _toggleWatchlist(false),
-                icon: const Icon(Icons.bookmark_add_outlined),
-                label: const Text('İzleme listeme ekle'),
-              );
+        return Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: const Color(0xFF2C3440),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Row(
+            children: [
+              _ActionButton(
+                icon: Icons.visibility_outlined,
+                activeIcon: Icons.visibility,
+                label: 'İzlendi',
+                active: status.isWatched,
+                activeColor: const Color(0xFF00E054),
+                onTap: ready ? () => _openWatched(status) : null,
+              ),
+              _ActionButton(
+                icon: Icons.favorite_border,
+                activeIcon: Icons.favorite,
+                label: status.favoritesFull ? 'Favoriler dolu' : 'Favori',
+                active: status.isFavorite,
+                activeColor: const Color(0xFFFF8000),
+                onTap: ready && !status.favoritesFull
+                    ? () => _toggleFavorite(status.isFavorite)
+                    : null,
+              ),
+              _ActionButton(
+                icon: Icons.schedule,
+                activeIcon: Icons.schedule,
+                label: 'İzleme listesi',
+                active: status.inWatchlist,
+                activeColor: const Color(0xFF40BCF4),
+                onTap: ready ? () => _toggleWatchlist(status.inWatchlist) : null,
+              ),
+              _ActionButton(
+                icon: Icons.format_list_bulleted,
+                activeIcon: Icons.format_list_bulleted,
+                label: 'Listeye ekle',
+                active: status.inAnyList,
+                activeColor: Colors.white,
+                onTap: ready ? _openAddToList : null,
+              ),
+            ],
+          ),
+        );
       },
     );
   }
 
   Widget _buildReviews(List<Review> reviews) {
     final myId = AuthService.currentUser.value?['id'];
-    final hasMine = reviews.any((r) => r.userId == myId);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!AuthService.isLoggedIn)
+        if (!AuthService.isLoggedIn) ...[
           const Text('Yorum yapmak için Profil sekmesinden giriş yap.',
-              style: TextStyle(color: Colors.white70))
-        else if (!hasMine)
-          FilledButton.icon(
-            onPressed: () => _openForm(),
-            icon: const Icon(Icons.rate_review),
-            label: const Text('Yorum yaz'),
-          ),
-        const SizedBox(height: 8),
+              style: TextStyle(color: Colors.white70)),
+          const SizedBox(height: 8),
+        ],
         if (reviews.isEmpty)
-          const Text('Henüz yorum yok. İlk yorumu sen yaz!',
+          const Text('Henüz yorum yok.',
               style: TextStyle(color: Colors.white70)),
         for (final r in reviews)
           Card(
@@ -334,7 +376,7 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
                     child: Text(r.userName, overflow: TextOverflow.ellipsis),
                   ),
                   const SizedBox(width: 8),
-                  _Stars(r.rating),
+                  StarRating(value: r.rating, size: 16),
                 ],
               ),
               subtitle: Column(
@@ -351,20 +393,10 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
                 ],
               ),
               trailing: r.userId == myId
-                  ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: 'Düzenle',
-                          icon: const Icon(Icons.edit),
-                          onPressed: () => _openForm(r),
-                        ),
-                        IconButton(
-                          tooltip: 'Sil',
-                          icon: const Icon(Icons.delete),
-                          onPressed: () => _delete(r),
-                        ),
-                      ],
+                  ? IconButton(
+                      tooltip: 'Sil',
+                      icon: const Icon(Icons.delete),
+                      onPressed: () => _delete(r),
                     )
                   : null,
             ),
@@ -377,94 +409,52 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
       '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}';
 }
 
-// Yarım yıldızlı puan gösterimi (ör. 3,5)
-class _Stars extends StatelessWidget {
-  final double rating;
-  const _Stars(this.rating);
+// Eylem panelindeki ikonlu düğme: ikon üstte, yazı altta
+class _ActionButton extends StatelessWidget {
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  final bool active;
+  final Color activeColor;
+  final VoidCallback? onTap;
+
+  const _ActionButton({
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+    required this.active,
+    required this.activeColor,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.primary;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: List.generate(5, (i) {
-        final icon = rating >= i + 1
-            ? Icons.star
-            : rating >= i + 0.5
-                ? Icons.star_half
-                : Icons.star_border;
-        return Icon(icon, size: 16, color: color);
-      }),
-    );
-  }
-}
+    const idle = Color(0xFF99AABB);
+    final color = active ? activeColor : idle;
 
-// Yorum ekleme/düzenleme formu. (puan, yorum) döndürür.
-class _ReviewForm extends StatefulWidget {
-  final Review? existing;
-  const _ReviewForm({this.existing});
-
-  @override
-  State<_ReviewForm> createState() => _ReviewFormState();
-}
-
-class _ReviewFormState extends State<_ReviewForm> {
-  late double _rating = widget.existing?.rating ?? 3;
-  late final _comment = TextEditingController(text: widget.existing?.comment);
-
-  @override
-  void dispose() {
-    _comment.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      // Klavye açılınca form yukarı kaysın
-      padding: EdgeInsets.fromLTRB(
-          16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(widget.existing == null ? 'Yorum yaz' : 'Yorumu düzenle',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              _Stars(_rating),
-              const SizedBox(width: 8),
-              Text(_rating.toStringAsFixed(1).replaceAll('.', ',')),
-            ],
-          ),
-          // 0,5 ile 5 arası, yarım adımlarla
-          Slider(
-            value: _rating,
-            min: 0.5,
-            max: 5,
-            divisions: 9,
-            label: _rating.toStringAsFixed(1).replaceAll('.', ','),
-            onChanged: (v) => setState(() => _rating = v),
-          ),
-          TextField(
-            controller: _comment,
-            maxLength: 1000,
-            maxLines: 4,
-            decoration: const InputDecoration(
-              hintText: 'Film hakkında ne düşünüyorsun? (isteğe bağlı)',
-              border: OutlineInputBorder(),
+    return Expanded(
+      child: Opacity(
+        opacity: onTap == null && !active ? 0.45 : 1,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(4),
+          hoverColor: const Color(0xFF384250),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Column(
+              children: [
+                Icon(active ? activeIcon : icon, color: color, size: 28),
+                const SizedBox(height: 6),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: color, fontSize: 12),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 8),
-          FilledButton(
-            onPressed: () {
-              final text = _comment.text.trim();
-              Navigator.pop(context, (_rating, text.isEmpty ? null : text));
-            },
-            child: const Text('Kaydet'),
-          ),
-        ],
+        ),
       ),
     );
   }

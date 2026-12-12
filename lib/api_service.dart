@@ -6,7 +6,10 @@ import 'auth_service.dart';
 import 'genre.dart';
 import 'movie.dart';
 import 'movie_input.dart';
+import 'movie_list.dart';
+import 'movie_status.dart';
 import 'review.dart';
+import 'user_profile.dart';
 import 'watchlist_item.dart';
 
 class ApiException implements Exception {
@@ -41,6 +44,10 @@ static const String baseUrl = 'http://10.0.2.2:5277';
       }
       if (response.statusCode == 404) {
         throw ApiException('Kayıt bulunamadı.');
+      }
+      if (response.statusCode == 401 && AuthService.isLoggedIn) {
+        await AuthService.logout(); // token geçersiz veya süresi dolmuş
+        throw ApiException('Oturumunuzun süresi doldu, lütfen tekrar giriş yapın.');
       }
       throw ApiException('Sunucu hatası (${response.statusCode}).');
     } on TimeoutException {
@@ -140,6 +147,82 @@ static const String baseUrl = 'http://10.0.2.2:5277';
   Future<void> removeFromWatchlist(int movieId) =>
     _send('DELETE', '/api/watchlist/$movieId');
 
+  // ---------- LİSTELERİM (giriş gerekir) ----------
+
+  Future<dynamic> _getAuthed(String path) async {
+    if (!AuthService.isLoggedIn) {
+      throw ApiException('Bu işlem için giriş yapmalısınız.');
+    }
+    return _get(path);
+  }
+
+  Future<List<MovieList>> getMyLists() async {
+    final data = await _getAuthed('/api/lists') as List;
+    return data.map((e) => MovieList.fromJson(e)).toList();
+  }
+
+  Future<MovieListDetail> getList(int id) async {
+    final data = await _getAuthed('/api/lists/$id') as Map<String, dynamic>;
+    return MovieListDetail.fromJson(data);
+  }
+
+  /// Filmin bulunduğu listelerin id'leri ("Listeye ekle" penceresinde işaretli gelir)
+  Future<Set<int>> getListIdsWithMovie(int movieId) async {
+    final data = await _getAuthed('/api/lists/with-movie/$movieId') as List;
+    return data.map((e) => e as int).toSet();
+  }
+
+  Future<MovieList> createList(String name, [String? description]) async {
+    final data = await _send('POST', '/api/lists', _listBody(name, description));
+    return MovieList.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<void> updateList(int id, String name, [String? description]) =>
+    _send('PUT', '/api/lists/$id', _listBody(name, description));
+
+  Future<void> deleteList(int id) => _send('DELETE', '/api/lists/$id');
+
+  Future<void> addMovieToList(int listId, int movieId) =>
+    _send('POST', '/api/lists/$listId/movies/$movieId');
+
+  Future<void> removeMovieFromList(int listId, int movieId) =>
+    _send('DELETE', '/api/lists/$listId/movies/$movieId');
+
+  Map<String, dynamic> _listBody(String name, String? description) => {
+    'name': name.trim(),
+    'description': (description == null || description.trim().isEmpty)
+        ? null
+        : description.trim(),
+  };
+
+  // ---------- İZLENDİ VE FAVORİ (giriş gerekir; kurallar web ile aynı) ----------
+
+  Future<MovieStatus> getMovieStatus(int movieId) async {
+    final data = await _getAuthed('/api/me/movies/$movieId') as Map<String, dynamic>;
+    return MovieStatus.fromJson(data);
+  }
+
+  Future<void> markWatched(int movieId) =>
+    _send('POST', '/api/me/movies/$movieId/watched');
+
+  /// Filme yorum yazılmışsa sunucu reddeder (409, Türkçe mesaj)
+  Future<void> unmarkWatched(int movieId) =>
+    _send('DELETE', '/api/me/movies/$movieId/watched');
+
+  /// En fazla 4 favori; dolunca sunucu reddeder (409, Türkçe mesaj)
+  Future<void> addFavorite(int movieId) =>
+    _send('POST', '/api/me/movies/$movieId/favorite');
+
+  Future<void> removeFavorite(int movieId) =>
+    _send('DELETE', '/api/me/movies/$movieId/favorite');
+
+  // ---------- PROFİL ----------
+
+  Future<UserProfile> getProfile() async {
+    final data = await _getAuthed('/api/profile') as Map<String, dynamic>;
+    return UserProfile.fromJson(data);
+  }
+
   // ---------- FİLM YÖNETİMİ (yalnızca Admin) ----------
   // API admin değilse 403, giriş yoksa 401 döner; mesajlar _send içinde Türkçeleşir.
 
@@ -151,8 +234,8 @@ static const String baseUrl = 'http://10.0.2.2:5277';
 
   Future<void> deleteMovie(int id) => _send('DELETE', '/api/movies/$id');
 
-  // Token gerektiren POST/PUT/DELETE istekleri
-  Future<void> _send(String method, String path, [Object? body]) async {
+  // Token gerektiren POST/PUT/DELETE istekleri. Yanıt gövdesi varsa çözülüp döner (ör. yeni liste)
+  Future<dynamic> _send(String method, String path, [Object? body]) async {
     if (!AuthService.isLoggedIn) {
       throw ApiException('Bu işlem için giriş yapmalısınız.');
     }
@@ -175,7 +258,14 @@ static const String baseUrl = 'http://10.0.2.2:5277';
       throw ApiException('Bağlantı kurulamadı. İnternetinizi ve API adresini kontrol edin.');
     }
 
-    if (response.statusCode >= 200 && response.statusCode < 300) return;
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      if (response.body.isEmpty) return null;
+      try {
+        return jsonDecode(response.body);
+      } on FormatException {
+        return null;
+      }
+    }
 
     if (response.statusCode == 401) {
       await AuthService.logout(); // token geçersiz veya süresi dolmuş
