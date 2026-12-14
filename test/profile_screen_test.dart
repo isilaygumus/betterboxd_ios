@@ -95,6 +95,28 @@ void main() {
     expect(find.text('Korku gecesi'), findsOneWidget);
     expect(find.text('4 film'), findsOneWidget);
     expect(find.text('Yeni liste'), findsOneWidget);
+    expect(find.text('Yorum yönetimi'), findsNothing); // admin değil
+
+    await AuthService.logout();
+  });
+
+  testWidgets('Admin profilde Yorum yönetimi girişini görür', (tester) async {
+    await AuthService.login({'token': 'tok', 'userName': 'zeynep', 'roles': ['Admin']});
+
+    tester.view.physicalSize = const Size(1080, 3600);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+
+    await http.runWithClient(
+      () => tester.pumpWidget(const MaterialApp(home: ProfileScreen())),
+      () => _client,
+    );
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(find.text('Yorum yönetimi'), 300,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('Yorum yönetimi'), findsOneWidget);
+    expect(find.text('Tüm yorumları gör ve sil'), findsOneWidget);
 
     await AuthService.logout();
   });
