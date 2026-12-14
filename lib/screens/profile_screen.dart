@@ -6,6 +6,7 @@ import '../user_profile.dart';
 import '../widgets/poster.dart';
 import '../widgets/watchlist_section.dart';
 import 'admin_reviews_page.dart';
+import 'edit_profile_page.dart';
 import 'list_detail_page.dart';
 import 'movie_detail_page.dart';
 import 'my_lists_page.dart';
@@ -61,7 +62,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Profil')),
+      appBar: AppBar(
+        title: const Text('Profil'),
+        actions: [
+          IconButton(
+            tooltip: 'Profili düzenle',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () => _open(const EditProfilePage()),
+          ),
+        ],
+      ),
       body: FutureBuilder<UserProfile>(
         future: _profile,
         builder: (context, snapshot) {

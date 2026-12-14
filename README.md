@@ -43,9 +43,9 @@ Alt gezinme çubuğunda dört sekme var:
 
 | Sekme | İçerik |
 |---|---|
-| **Ana Sayfa** | Haftanın trend filmleri; "Tümü" ile tüm filmler ve tür filtresi |
+| **Ana Sayfa** | Haftanın trend filmleri ("Tümü" ile tür filtreli tüm filmler) ve topluluktan son 5 yorum |
 | **Arama** | Film adı veya yönetmenin ilk harflerine göre arama |
-| **Ekle** | Henüz boş, içeriği hazırlanmadı |
+| **Ekle** | İzlediğin filmi ad veya yönetmenle bulup puan ve yorumla "İzlendi" olarak kaydetme (giriş gerekli) |
 | **Profil** | Giriş yapılmadıysa giriş/kayıt ekranı; giriş yapıldıysa kullanıcının profili |
 
 ### Film detay
@@ -60,6 +60,7 @@ Afiş, tür, yıl, puan, yönetmen ve yorumlar. Altında web sitesindekiyle ayn�
 ### Profil
 
 - Kullanıcı bilgileri ve izlenen, yorum, liste sayıları
+- **Profili düzenle** (sağ üstteki kalem): Kullanıcı adı, e-posta ve şifre değiştirme.
 - Favori filmler, son izlenenler, son yorumlar
 - **Listelerim:** Kullanıcının listeleri; "Tümü" ile liste oluşturma, düzenleme, silme ve liste detayı.
 - **İzleme listem:** "Tümü" ile tam liste.
@@ -86,9 +87,5 @@ Afiş, tür, yıl, puan, yönetmen ve yorumlar. Altında web sitesindekiyle ayn�
   - izlendi ve favori paneli
   - gerçek verili profil
   - admin yorum yönetimi
+  - Ekle sekmesi, ana sayfadaki gerçek yorumlar, profil düzenleme
   - widget ve API testleri
-
-## Bilinen eksikler
-
-- **Ekle sekmesi** henüz boş.
-- Ana sayfadaki **Topluluktan son incelemeler** bölümünde şimdilik örnek yazılar var ("KullanıcıAdı", "Yorum."), gerçek yorumlar gelmiyor.

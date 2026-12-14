@@ -225,6 +225,20 @@ static const String baseUrl = 'http://10.0.2.2:5277';
     return UserProfile.fromJson(data);
   }
 
+  // Kullanıcı adı ve e-posta; başarılıysa cihazdaki oturum bilgisi de güncellenir
+  Future<void> updateProfile(String userName, String email) async {
+    final data = await _send('PUT', '/api/profile',
+        {'userName': userName.trim(), 'email': email.trim()}) as Map<String, dynamic>;
+    await AuthService.updateUser({
+      'userName': data['userName'],
+      'email': data['email'],
+    });
+  }
+
+  Future<void> changePassword(String currentPassword, String newPassword) =>
+      _send('POST', '/api/profile/password',
+          {'currentPassword': currentPassword, 'newPassword': newPassword});
+
   // ---------- FİLM YÖNETİMİ (yalnızca Admin) ----------
   // API admin değilse 403, giriş yoksa 401 döner; mesajlar _send içinde Türkçeleşir.
 

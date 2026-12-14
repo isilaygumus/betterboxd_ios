@@ -51,6 +51,15 @@ class AuthService {
     await _storage.write(key: _userKey, value: jsonEncode(response));
   }
 
+  // Profil düzenlenince oturumdaki ad/e-posta da değişsin (token aynı kalır)
+  static Future<void> updateUser(Map<String, dynamic> changes) async {
+    final user = currentUser.value;
+    if (user == null) return;
+    final updated = {...user, ...changes};
+    currentUser.value = updated;
+    await _storage.write(key: _userKey, value: jsonEncode(updated));
+  }
+
   static Future<void> logout() async {
     _token = null;
     currentUser.value = null;
