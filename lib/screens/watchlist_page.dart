@@ -17,7 +17,7 @@ class _WatchlistPageState extends State<WatchlistPage> {
   // Giriş yapılana kadar istek atılmaz (oluşturulmadan bekler)
   Future<List<WatchlistItem>>? _items;
 
-  void _reload() => setState(() => _items = _api.getWatchlist());
+  void _reload() => setState(() { _items = _api.getWatchlist(); });
 
   Future<void> _onRefresh() async {
     _reload();

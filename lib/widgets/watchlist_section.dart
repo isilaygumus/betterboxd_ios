@@ -22,7 +22,7 @@ class _WatchlistSectionState extends State<WatchlistSection> {
 
   void _reload() {
     if (!mounted) return;
-    setState(() => _items = _api.getWatchlist());
+    setState(() { _items = _api.getWatchlist(); });
   }
 
   // Sayfadan dönünce liste değişmiş olabilir (çıkarma, ekleme), yenile

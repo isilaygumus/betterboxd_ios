@@ -16,7 +16,7 @@ class _MyListsPageState extends State<MyListsPage> {
   final _api = ApiService();
   Future<List<MovieList>>? _lists;
 
-  void _reload() => setState(() => _lists = _api.getMyLists());
+  void _reload() => setState(() { _lists = _api.getMyLists(); });
 
   Future<void> _onRefresh() async {
     _reload();

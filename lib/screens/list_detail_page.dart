@@ -24,7 +24,7 @@ class _ListDetailPageState extends State<ListDetailPage> {
     _list = _api.getList(widget.listId);
   }
 
-  void _reload() => setState(() => _list = _api.getList(widget.listId));
+  void _reload() => setState(() { _list = _api.getList(widget.listId); });
 
   void _showMessage(String text) {
     if (!mounted) return;

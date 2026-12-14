@@ -27,7 +27,7 @@ class _SearchScreenState extends State<SearchScreen> {
   // Arama metnini API'ye gönderir (search parametresi ile)
   void _reload() {
     final q = _query.trim();
-    setState(() => _movies = q.length < 2 ? null : ApiService().getMovies(search: q));
+    setState(() { _movies = q.length < 2 ? null : ApiService().getMovies(search: q); });
   }
 
   // Film adının veya yönetmen adının herhangi bir kelimesi

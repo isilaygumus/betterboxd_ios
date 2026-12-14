@@ -26,7 +26,7 @@ class _MovieListPageState extends State<MovieListPage> {
   Future<List<Movie>> _fetch() =>
     _api.getMovies(genreId: _genreId, search: _search);
 
-    void _reload() => setState(() => _movies = _fetch());
+    void _reload() => setState(() { _movies = _fetch(); });
 
     void _selectGenre(int? id){
       setState(() {

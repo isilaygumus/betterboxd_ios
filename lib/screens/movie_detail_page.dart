@@ -46,7 +46,7 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
     }
   }
 
-  void _reloadStatus() => setState(() => _status = _loadStatus());
+  void _reloadStatus() => setState(() { _status = _loadStatus(); });
 
   Future<void> _toggleWatchlist(bool inList) async {
     try {
