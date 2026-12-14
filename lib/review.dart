@@ -1,6 +1,7 @@
 class Review {
   final int id;
   final int movieId;
+  final String? movieTitle; // filtresiz listede (admin) hangi filme ait olduğu
   final String userId;
   final String userName;
   final double rating;
@@ -10,6 +11,7 @@ class Review {
   Review({
     required this.id,
     required this.movieId,
+    this.movieTitle,
     required this.userId,
     required this.userName,
     required this.rating,
@@ -24,6 +26,7 @@ class Review {
     return Review(
       id: json['id'],
       movieId: json['movieId'],
+      movieTitle: json['movieTitle'],
       userId: json['userId'],
       userName: json['userName'],
       rating: (json['rating'] as num).toDouble(),

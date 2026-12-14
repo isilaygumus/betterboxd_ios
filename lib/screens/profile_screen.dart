@@ -5,6 +5,7 @@ import '../movie_list.dart';
 import '../user_profile.dart';
 import '../widgets/poster.dart';
 import '../widgets/watchlist_section.dart';
+import 'admin_reviews_page.dart';
 import 'list_detail_page.dart';
 import 'movie_detail_page.dart';
 import 'my_lists_page.dart';
@@ -108,6 +109,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 WatchlistSection(key: ValueKey(_version)),
                 const SizedBox(height: 8),
                 const Divider(),
+                if (AuthService.isAdmin)
+                  ListTile(
+                    leading: const Icon(Icons.admin_panel_settings_outlined),
+                    title: const Text('Yorum yönetimi'),
+                    subtitle: const Text('Tüm yorumları gör ve sil'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _open(const AdminReviewsPage()),
+                  ),
                 ListTile(
                   leading: const Icon(Icons.logout, color: Colors.red),
                   title: const Text('Çıkış Yap',

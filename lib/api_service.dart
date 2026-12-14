@@ -119,8 +119,10 @@ static const String baseUrl = 'http://10.0.2.2:5277';
     throw ApiException(_parseError(response.body));
   }
 
-  Future<List<Review>> getReviews(int movieId) async {
-    final data = await _get('/api/reviews', {'movieId': '$movieId'}) as List;
+  // movieId verilmezse bütün yorumlar gelir (yeniden eskiye), admin sayfası bunu kullanır
+  Future<List<Review>> getReviews([int? movieId]) async {
+    final data = await _get('/api/reviews',
+        movieId == null ? null : {'movieId': '$movieId'}) as List;
     return data.map((e) => Review.fromJson(e)).toList();
   }
 
