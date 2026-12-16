@@ -95,12 +95,12 @@ void main() {
     expect(find.text('Korku gecesi'), findsOneWidget);
     expect(find.text('4 film'), findsOneWidget);
     expect(find.text('Yeni liste'), findsOneWidget);
-    expect(find.text('Yorum yönetimi'), findsNothing); // admin değil
+    expect(find.text('Admin'), findsNothing); // admin değil
 
     await AuthService.logout();
   });
 
-  testWidgets('Admin profilde Yorum yönetimi girişini görür', (tester) async {
+  testWidgets('Admin profilde Admin girişini görür', (tester) async {
     await AuthService.login({'token': 'tok', 'userName': 'zeynep', 'roles': ['Admin']});
 
     tester.view.physicalSize = const Size(1080, 3600);
@@ -113,10 +113,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(find.text('Yorum yönetimi'), 300,
+    await tester.scrollUntilVisible(find.text('Admin'), 300,
         scrollable: find.byType(Scrollable).first);
-    expect(find.text('Yorum yönetimi'), findsOneWidget);
-    expect(find.text('Tüm yorumları gör ve sil'), findsOneWidget);
+    expect(find.text('Admin'), findsOneWidget);
+    expect(find.text('Film ve yorum yönetimi'), findsOneWidget);
 
     await AuthService.logout();
   });
