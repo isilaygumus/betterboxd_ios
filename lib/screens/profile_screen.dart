@@ -10,6 +10,7 @@ import 'edit_profile_page.dart';
 import 'list_detail_page.dart';
 import 'movie_detail_page.dart';
 import 'my_lists_page.dart';
+import 'admin_page.dart';
 
 /// Giriş yapmış kullanıcının profili (web'deki Profil sayfasıyla aynı veriler):
 /// favori filmler, istatistikler, son izlenenler, son yorumlar, izleme listesi, listeler.
@@ -122,10 +123,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 if (AuthService.isAdmin)
                   ListTile(
                     leading: const Icon(Icons.admin_panel_settings_outlined),
-                    title: const Text('Yorum yönetimi'),
-                    subtitle: const Text('Tüm yorumları gör ve sil'),
+                    title: const Text('Admin'),
+                    subtitle: const Text('Film ve yorum yönetimi'),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _open(const AdminReviewsPage()),
+                    onTap: () => _open(const AdminPage()),
                   ),
                 ListTile(
                   leading: const Icon(Icons.logout, color: Colors.red),

@@ -21,7 +21,7 @@ class ApiException implements Exception {
 }
 
 class ApiService {
-static const String baseUrl = 'http://10.0.2.2:5277';
+static const String baseUrl = 'http://localhost:5277';
   static const Duration _timeout = Duration(seconds: 10);
   static const Map<String, String> _headers = {'Content-Type': 'application/json'};
 
@@ -249,6 +249,9 @@ static const String baseUrl = 'http://10.0.2.2:5277';
     _send('PUT', '/api/movies/$id', input.toJson());
 
   Future<void> deleteMovie(int id) => _send('DELETE', '/api/movies/$id');
+  /// Web'deki POST /api/admin/import/tmdb ucunu çağırır
+  Future<dynamic> importFromTmdb(String queryOrId) =>
+    _send('POST', '/api/admin/import/tmdb', {'query': queryOrId.trim()});
 
   // Token gerektiren POST/PUT/DELETE istekleri. Yanıt gövdesi varsa çözülüp döner (ör. yeni liste)
   Future<dynamic> _send(String method, String path, [Object? body]) async {
