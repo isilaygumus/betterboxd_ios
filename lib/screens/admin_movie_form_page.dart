@@ -86,6 +86,7 @@ class _AdminMovieFormPageState extends State<AdminMovieFormPage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
+  // Sayı girildiyse TMDB id'si olarak doğrudan ekler, yoksa TMDB'de arayıp sonuçları gösterir
   Future<void> _importTmdb() async {
     final query = _tmdbController.text.trim();
     if (query.isEmpty) {
@@ -93,11 +94,72 @@ class _AdminMovieFormPageState extends State<AdminMovieFormPage> {
       return;
     }
 
+    final id = int.tryParse(query);
+    if (id != null) {
+      await _addFromTmdb(id);
+      return;
+    }
+
+    setState(() => _importingTmdb = true);
+    List<TmdbResult> results;
+    try {
+      results = await _api.searchTmdb(query);
+    } on ApiException catch (e) {
+      _showMessage(e.message);
+      return;
+    } finally {
+      if (mounted) setState(() => _importingTmdb = false);
+    }
+
+    if (!mounted) return;
+    if (results.isEmpty) {
+      _showMessage('TMDB\'de "$query" için sonuç yok.');
+      return;
+    }
+
+    final picked = await showModalBottomSheet<TmdbResult>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.6,
+        maxChildSize: 0.9,
+        builder: (ctx, scroll) => ListView.separated(
+          controller: scroll,
+          itemCount: results.length,
+          separatorBuilder: (_, __) => const Divider(height: 1),
+          itemBuilder: (ctx, i) {
+            final r = results[i];
+            return ListTile(
+              enabled: !r.alreadyAdded,
+              leading: SizedBox(
+                width: 40,
+                child: r.posterUrl == null
+                    ? const Icon(Icons.movie_outlined)
+                    : Image.network(r.posterUrl!, fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const Icon(Icons.movie_outlined)),
+              ),
+              title: Text(r.title),
+              subtitle: Text(r.alreadyAdded
+                  ? '${r.year ?? '?'} · zaten ekli'
+                  : '${r.year ?? '?'}'),
+              trailing: r.alreadyAdded ? const Icon(Icons.check) : const Icon(Icons.add),
+              onTap: () => Navigator.pop(ctx, r),
+            );
+          },
+        ),
+      ),
+    );
+
+    if (picked != null) await _addFromTmdb(picked.tmdbId, title: picked.title);
+  }
+
+  Future<void> _addFromTmdb(int tmdbId, {String? title}) async {
     setState(() => _importingTmdb = true);
     try {
-      await _api.importFromTmdb(query);
+      await _api.addFromTmdb(tmdbId);
       if (!mounted) return;
-      _showMessage('Film TMDB üzerinden eklendi.');
+      _showMessage(title == null ? 'Film TMDB üzerinden eklendi.' : '"$title" eklendi.');
       Navigator.pop(context, true);
     } on ApiException catch (e) {
       _showMessage(e.message);
@@ -286,7 +348,7 @@ class _AdminMovieFormPageState extends State<AdminMovieFormPage> {
                   const LinearProgressIndicator()
                 else
                   DropdownButtonFormField<int>(
-                    value: _selectedGenreId,
+                    initialValue: _selectedGenreId,
                     decoration: const InputDecoration(
                       labelText: 'Tür *',
                       border: OutlineInputBorder(),

@@ -21,7 +21,7 @@ class ApiException implements Exception {
 }
 
 class ApiService {
-static const String baseUrl = 'http://10.0.2.2:5277';
+static const String baseUrl = 'http://localhost:5277';
   static const Duration _timeout = Duration(seconds: 10);
   static const Map<String, String> _headers = {'Content-Type': 'application/json'};
 
@@ -249,9 +249,16 @@ static const String baseUrl = 'http://10.0.2.2:5277';
     _send('PUT', '/api/movies/$id', input.toJson());
 
   Future<void> deleteMovie(int id) => _send('DELETE', '/api/movies/$id');
-  /// Web'deki POST /api/admin/import/tmdb ucunu çağırır
-  Future<dynamic> importFromTmdb(String queryOrId) =>
-    _send('POST', '/api/admin/import/tmdb', {'query': queryOrId.trim()});
+  /// Admin: TMDB'de film arar (GET /api/admin/import/tmdb/search?q=...)
+  Future<List<TmdbResult>> searchTmdb(String query) async {
+    final data = await _getAuthed(
+        '/api/admin/import/tmdb/search?q=${Uri.encodeQueryComponent(query.trim())}') as List;
+    return data.map((e) => TmdbResult.fromJson(e)).toList();
+  }
+
+  /// Admin: tek filmi TMDB id'siyle ekler (POST /api/admin/import/tmdb/{id})
+  Future<void> addFromTmdb(int tmdbId) =>
+    _send('POST', '/api/admin/import/tmdb/$tmdbId');
 
   // Token gerektiren POST/PUT/DELETE istekleri. Yanıt gövdesi varsa çözülüp döner (ör. yeni liste)
   Future<dynamic> _send(String method, String path, [Object? body]) async {
@@ -325,4 +332,25 @@ static const String baseUrl = 'http://10.0.2.2:5277';
 
     return fallback;
   }
+}
+
+/// TMDB arama sonucu (admin film ekleme)
+class TmdbResult {
+  final int tmdbId;
+  final String title;
+  final int? year;
+  final String? posterUrl;
+  final int? existingMovieId; // doluysa film bizde zaten var
+
+  TmdbResult({required this.tmdbId, required this.title, this.year, this.posterUrl, this.existingMovieId});
+
+  bool get alreadyAdded => existingMovieId != null;
+
+  factory TmdbResult.fromJson(Map<String, dynamic> json) => TmdbResult(
+        tmdbId: json['tmdbId'],
+        title: json['title'],
+        year: json['year'],
+        posterUrl: json['posterUrl'],
+        existingMovieId: json['existingMovieId'],
+      );
 }
