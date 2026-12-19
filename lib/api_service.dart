@@ -257,8 +257,33 @@ static const String baseUrl = 'http://localhost:5277';
   }
 
   /// Admin: tek filmi TMDB id'siyle ekler (POST /api/admin/import/tmdb/{id})
-  Future<void> addFromTmdb(int tmdbId) =>
-    _send('POST', '/api/admin/import/tmdb/$tmdbId');
+  Future<void> addFromTmdb(int tmdbId) => _send('POST', '/api/admin/import/tmdb/$tmdbId');
+
+  
+  // ---------- KULLANICI YÖNETİMİ (yalnızca Admin) ----------
+
+  Future<List<AdminUser>> getAdminUsers() async{
+    final data = await _getAuthed('/api/admin/users') as List;
+    return data.map((e) => AdminUser.fromJson(e)).toList();
+  }
+
+  Future<void> makeAdmin(String userId) => _send('POST', '/api/admin/users/$userId/admin');
+
+  Future<void> removeAdmin(String userId) => _send('DELETE', '/api/admin/users/$userId/admin');
+
+  Future<void> deleteUser(String userId) => _send('DELETE', '/api/admin/users/$userId');
+
+  // ---------- LİSTE YÖNETİMİ (yalnızca Admin) ----------
+
+  Future<List<AdminList>> getAdminLists({String? userId}) async {
+    final path = userId == null
+      ? '/api/admin/lists'
+      : '/api/admin/lists?userId=${Uri.encodeQueryComponent(userId)}';
+    final data = await _getAuthed(path) as List;
+    return data.map((e) => AdminList.fromJson(e)).toList();
+  }
+
+  Future<void> deleteAdminList(int id) => _send('DELETE', '/api/admin/lists/$id');
 
   // Token gerektiren POST/PUT/DELETE istekleri. Yanıt gövdesi varsa çözülüp döner (ör. yeni liste)
   Future<dynamic> _send(String method, String path, [Object? body]) async {
@@ -354,3 +379,68 @@ class TmdbResult {
         existingMovieId: json['existingMovieId'],
       );
 }
+
+//Admin kullanıcı yönetimi satırı
+class AdminUser{
+  final String id;
+  final String userName;
+  final String email;
+  final bool isAdmin;
+  final bool isMe;
+  final int reviewCount;
+  final listCount;
+
+  AdminUser({
+    required this.id,
+    required this.userName,
+    required this.email,
+    required this.isAdmin,
+    required this.isMe,
+    required this.reviewCount,
+    required this.listCount,
+  });
+
+  factory AdminUser.fromJson(Map<String, dynamic> json) => AdminUser(
+          id: json['id'],
+          userName: json['userName'],
+          email: json['email'] ?? '',
+          isAdmin: json['isAdmin'] ?? false,
+          isMe: json['isMe'] ?? false,
+          reviewCount: json['reviewCount'] ?? 0,
+          listCount: json['listCount'] ?? 0,
+        );
+  }
+
+  /// Admin liste yönetimi satırı (kullanıcıların oluşturduğu listeler)
+  class AdminList {
+    final int id;
+    final String name;
+    final String? description;
+    final String userId;
+    final String userName;
+    final int movieCount;
+    final List<String> movies;
+    final DateTime createdAt;
+
+    AdminList({
+      required this.id,
+      required this.name,
+      this.description,
+      required this.userId,
+      required this.userName,
+      required this.movieCount,
+      required this.movies,
+      required this.createdAt,
+    });
+
+    factory AdminList.fromJson(Map<String, dynamic> json) => AdminList(
+          id: json['id'],
+          name: json['name'],
+          description: json['description'],
+          userId: json['userId'],
+          userName: json['userName'],
+          movieCount: json['movieCount'] ?? 0,
+          movies: (json['movies'] as List? ?? []).cast<String>(),
+          createdAt: DateTime.parse(json['createdAt']),
+        );
+  }

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import '../api_service.dart';
 import '../auth_service.dart';
 import 'admin_movies_page.dart';
+import 'admin_lists_page.dart';
 import 'admin_reviews_page.dart';
+import 'admin_users_page.dart';
 
 class AdminPage extends StatefulWidget {
   const AdminPage({super.key});
@@ -13,7 +15,7 @@ class AdminPage extends StatefulWidget {
 
 class _AdminPageState extends State<AdminPage> {
   final _api = ApiService();
-  late Future<({int movieCount, int reviewCount})> _counts;
+  late Future<({int movieCount, int reviewCount, int userCount, int listCount})> _counts;
 
   @override
   void initState() {
@@ -21,14 +23,18 @@ class _AdminPageState extends State<AdminPage> {
     _counts = _loadCounts();
   }
 
-  Future<({int movieCount, int reviewCount})> _loadCounts() async {
-    final results = await Future.wait([
+  Future<({int movieCount, int reviewCount, int userCount, int listCount})> _loadCounts() async {
+    final results = await Future.wait<List<Object>>([
       _api.getMovies(),
       _api.getReviews(),
+      _api.getAdminUsers(),
+      _api.getAdminLists(),
     ]);
     return (
       movieCount: results[0].length,
       reviewCount: results[1].length,
+      userCount: results[2].length,
+      listCount: results[3].length,
     );
   }
 
@@ -57,11 +63,13 @@ class _AdminPageState extends State<AdminPage> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Admin')),
-      body: FutureBuilder<({int movieCount, int reviewCount})>(
+      body: FutureBuilder<({int movieCount, int reviewCount, int userCount, int listCount})>(
         future: _counts,
         builder: (context, snapshot) {
           final movieCount = snapshot.data?.movieCount;
           final reviewCount = snapshot.data?.reviewCount;
+          final userCount = snapshot.data?.userCount;
+          final listCount = snapshot.data?.listCount;
 
           return RefreshIndicator(
             onRefresh: () async {
@@ -93,21 +101,15 @@ class _AdminPageState extends State<AdminPage> {
                     ),
                     _DashboardCard(
                       title: 'Kullanıcı',
-                      value: '-',
+                      value: userCount?.toString() ?? '...',
                       icon: Icons.people_outline,
-                      onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                            content: Text('Kullanıcı yönetimi yakında eklenecek.')),
-                      ),
+                      onTap: () => _open(const AdminUsersPage()),
                     ),
                     _DashboardCard(
                       title: 'Liste',
-                      value: '-',
+                      value: listCount?.toString() ?? '...',
                       icon: Icons.list_alt_outlined,
-                      onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                            content: Text('Liste yönetimi yakında eklenecek.')),
-                      ),
+                      onTap: () => _open(const AdminListsPage()),
                     ),
                   ],
                 ),
