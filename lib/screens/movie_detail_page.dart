@@ -5,6 +5,7 @@ import '../movie.dart';
 import '../movie_status.dart';
 import '../review.dart';
 import '../widgets/add_to_list_sheet.dart';
+import '../widgets/tmdb_attribution.dart';
 import '../widgets/watched_sheet.dart';
 
 class MovieDetailPage extends StatefulWidget {
@@ -284,6 +285,7 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
             return _buildReviews(snapshot.data!);
           },
         ),
+        const TmdbAttribution(),
       ],
     );
   }
