@@ -82,11 +82,11 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
 
   // İzlendi kartı: puan ve yorum isteğe bağlı; yorum varsa sadece gösterilir
   Future<void> _openWatched(MovieStatus status) async {
-    Review? mine;
+    double? myRating;
     try {
       final myId = AuthService.currentUser.value?['id'];
       for (final r in await _reviews) {
-        if (r.userId == myId) mine = r;
+        if (r.userId == myId) myRating = r.rating;
       }
     } catch (_) {
       // Yorumlar yüklenemediyse kart yine de açılsın
@@ -97,7 +97,7 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
       context,
       movieId: widget.movieId,
       isWatched: status.isWatched,
-      myReview: mine,
+      myRating: myRating,
     );
     if (message == null) return;
     _showMessage(message);

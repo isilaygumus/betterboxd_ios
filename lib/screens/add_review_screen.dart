@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../api_service.dart';
 import '../auth_service.dart';
 import '../movie.dart';
-import '../review.dart';
 import '../widgets/poster.dart';
 import '../widgets/watched_sheet.dart';
 import 'movie_detail_page.dart';
@@ -68,9 +67,9 @@ class _AddReviewScreenState extends State<AddReviewScreen> {
       if (!mounted) return;
 
       final myId = AuthService.currentUser.value?['id'];
-      Review? mine;
+      double? myRating;
       for (final r in reviews) {
-        if (r.userId == myId) mine = r;
+        if (r.userId == myId) myRating = r.rating;
       }
       setState(() => _busyId = null);
 
@@ -78,7 +77,7 @@ class _AddReviewScreenState extends State<AddReviewScreen> {
         context,
         movieId: movie.id,
         isWatched: status.isWatched,
-        myReview: mine,
+        myRating:myRating,
       );
       if (message != null) {
         _showMessage('${movie.title}: $message', movieId: movie.id);

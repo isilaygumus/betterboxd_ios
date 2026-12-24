@@ -5,7 +5,6 @@ import '../movie_list.dart';
 import '../user_profile.dart';
 import '../widgets/poster.dart';
 import '../widgets/watchlist_section.dart';
-import 'admin_reviews_page.dart';
 import 'edit_profile_page.dart';
 import 'list_detail_page.dart';
 import 'movie_detail_page.dart';

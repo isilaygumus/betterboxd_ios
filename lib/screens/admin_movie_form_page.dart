@@ -286,7 +286,7 @@ class _AdminMovieFormPageState extends State<AdminMovieFormPage> {
                   const LinearProgressIndicator()
                 else
                   DropdownButtonFormField<int>(
-                    value: _selectedGenreId,
+                    initialValue: _selectedGenreId,
                     decoration: const InputDecoration(
                       labelText: 'Tür *',
                       border: OutlineInputBorder(),
