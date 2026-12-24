@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'auth_service.dart';
 import 'genre.dart';
@@ -22,7 +23,7 @@ class ApiException implements Exception {
 
 class ApiService {
   // Android emülatörü bilgisayarın localhost'una 10.0.2.2 ile ulaşır
-  static const String baseUrl = 'http://10.0.2.2:5277';
+  static const String baseUrl = 'http://localhost:5277';
   static const Duration _timeout = Duration(seconds: 10);
   static const Map<String, String> _headers = {'Content-Type': 'application/json'};
 
@@ -240,6 +241,28 @@ class ApiService {
       _send('POST', '/api/profile/password',
           {'currentPassword': currentPassword, 'newPassword': newPassword});
 
+  Future<String?> uploadPhoto(Uint8List bytes) async {
+    if (!AuthService.isLoggedIn){
+      throw ApiException('Bu işlem için giriş yapmalısınız.');
+    }
+
+    final request =
+        http.MultipartRequest('POST', Uri.parse('$baseUrl/api/profile/photo'))
+          ..headers['Authorization'] = 'Bearer ${AuthService.token}'
+          ..files.add(
+              http.MultipartFile.fromBytes('photo', bytes, filename: 'foto.jpg'));
+
+
+    final data = await _guard(() => request
+        .send()
+        .then(http.Response.fromStream)
+        .timeout(const Duration(seconds: 30)));
+    return (data as Map<String, dynamic>)['photoUrl'] as String?;
+  }
+
+  Future<void> deletePhoto() => _send('DELETE', '/api/profile/photo');
+
+
   // ---------- FİLM YÖNETİMİ (yalnızca Admin) ----------
   // API admin değilse 403, giriş yoksa 401 döner; mesajlar _send içinde Türkçeleşir.
 
@@ -294,14 +317,19 @@ class ApiService {
     final uri = Uri.parse('$baseUrl$path');
     final encoded = body == null ? null : jsonEncode(body);
 
-    final http.Response response;
-    try {
+    return _guard((){
       final request = switch (method) {
         'POST' => http.post(uri, headers: _authHeaders, body: encoded),
         'PUT' => http.put(uri, headers: _authHeaders, body: encoded),
         _ => http.delete(uri, headers: _authHeaders),
       };
-      response = await request.timeout(_timeout);
+      return request.timeout(_timeout);
+    });
+  }
+  Future<dynamic> _guard(Future<http.Response> Function() send) async {
+    final http.Response response;
+    try {
+      response = await send();
     } on TimeoutException {
       throw ApiException('Sunucu yanıt vermedi. API çalışıyor mu, adres doğru mu?');
     } on SocketException {

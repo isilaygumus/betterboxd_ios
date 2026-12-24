@@ -76,6 +76,7 @@ class ProfileReview extends ProfileMovie {
 class UserProfile {
   final String userName;
   final String? email;
+  final String? photoUrl;
   final int watchedCount;
   final int commentCount;
   final int listCount;
@@ -86,6 +87,7 @@ class UserProfile {
   UserProfile({
     required this.userName,
     this.email,
+    this.photoUrl,
     required this.watchedCount,
     required this.commentCount,
     required this.listCount,
@@ -101,6 +103,7 @@ class UserProfile {
     return UserProfile(
       userName: json['userName'] ?? '',
       email: json['email'],
+      photoUrl: json['photoUrl'],
       watchedCount: json['watchedCount'] ?? 0,
       commentCount: json['commentCount'] ?? 0,
       listCount: json['listCount'] ?? 0,

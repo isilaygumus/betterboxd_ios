@@ -5,6 +5,7 @@ import '../movie_list.dart';
 import '../user_profile.dart';
 import '../widgets/poster.dart';
 import '../widgets/tmdb_attribution.dart';
+import '../widgets/user_avatar.dart';
 import '../widgets/watchlist_section.dart';
 import 'edit_profile_page.dart';
 import 'list_detail_page.dart';
@@ -58,6 +59,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _reload();
   }
 
+  Future<void> _openEdit() async{
+    String? photo;
+    try{
+      photo = (await _profile).photoUrl;
+    } catch(_) {}
+
+    if (mounted) await _open(EditProfilePage(photoUrl: photo));
+  }
+
   void _openMovie(int movieId) => _open(MovieDetailPage(movieId: movieId));
 
   @override
@@ -69,7 +79,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           IconButton(
             tooltip: 'Profili düzenle',
             icon: const Icon(Icons.edit_outlined),
-            onPressed: () => _open(const EditProfilePage()),
+            onPressed: () => _openEdit(),
           ),
         ],
       ),
@@ -144,24 +154,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _header(UserProfile p) {
-    final colors = Theme.of(context).colorScheme;
     final name = p.userName.isNotEmpty ? p.userName : AuthService.userName;
-    final initial = name.isEmpty ? '?' : name.characters.first.toUpperCase();
 
     return Column(
       children: [
-        CircleAvatar(
-          radius: 44,
-          backgroundColor: colors.primary,
-          child: Text(
-            initial,
-            style: const TextStyle(
-              fontSize: 36,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
-          ),
-        ),
+        UserAvatar(photoPath: p.photoUrl, name: name),
         const SizedBox(height: 12),
         Text(name,
             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),

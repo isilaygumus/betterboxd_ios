@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import '../api_service.dart';
 import '../auth_service.dart';
+import '../widgets/user_avatar.dart';
 
-/// Profili düzenle: hesap bilgileri (kullanıcı adı, e-posta) ve şifre değiştirme.
+/// Profili düzenle: profil fotoğrafı, hesap bilgileri (kullanıcı adı, e-posta) ve şifre değiştirme.
 /// Web'deki Profil > Profili düzenle sayfasının aynısı.
 class EditProfilePage extends StatefulWidget {
-  const EditProfilePage({super.key});
+
+  final String? photoUrl;
+  const EditProfilePage({super.key, this.photoUrl});
 
   @override
   State<EditProfilePage> createState() => _EditProfilePageState();
@@ -24,6 +29,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
   final _new = TextEditingController();
   final _confirm = TextEditingController();
 
+  late String? _photoUrl = widget.photoUrl;
+  bool _savingPhoto = false;
   bool _savingAccount = false;
   bool _savingPassword = false;
   String? _accountError; // sunucudan gelen hata (ör. kullanıcı adı alınmış)
@@ -41,6 +48,42 @@ class _EditProfilePageState extends State<EditProfilePage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
+
+  Future<void> _pickPhoto() async {
+    try {
+      final file = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 512,
+        maxHeight: 512,
+        imageQuality: 85,
+      );
+      if (file == null || !mounted) return; // seçmeden geri döndü
+      setState(() => _savingPhoto = true);
+      final url = await _api.uploadPhoto(await file.readAsBytes());
+      if (mounted) setState(() => _photoUrl = url);
+      _showMessage('Profil fotoğrafın güncellendi.');
+    } on ApiException catch (e) {
+      _showMessage(e.message);
+    } on PlatformException {
+      _showMessage('Galeri açılamadı. Fotoğraf iznini kontrol et.');
+    } finally {
+      if (mounted) setState(() => _savingPhoto = false);
+    }
+  }
+
+  Future<void> _deletePhoto() async {
+    setState(() => _savingPhoto = true);
+    try {
+      await _api.deletePhoto();
+      if (mounted) setState(() => _photoUrl = null);
+      _showMessage('Profil fotoğrafın kaldırıldı.');
+    } on ApiException catch (e) {
+      _showMessage(e.message);
+    } finally {
+      if (mounted) setState(() => _savingPhoto = false);
+    }
+  }
+
 
   Future<void> _saveAccount() async {
     setState(() => _accountError = null);
@@ -83,6 +126,34 @@ class _EditProfilePageState extends State<EditProfilePage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          _Section(
+            title: 'PROFİL FOTOĞRAFI',
+            child: Row(
+              children: [
+                UserAvatar(
+                    photoPath: _photoUrl, name: AuthService.userName, radius: 40),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: _savingPhoto ? null : _pickPhoto,
+                        icon: const Icon(Icons.photo_library_outlined),
+                        label: Text(_savingPhoto ? 'Bekle…' : 'Fotoğraf seç'),
+                      ),
+                      if (_photoUrl != null)
+                        TextButton(
+                          onPressed: _savingPhoto ? null : _deletePhoto,
+                          child: const Text('Fotoğrafı kaldır'),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
           _Section(
             title: 'HESAP BİLGİLERİ',
             child: Form(
