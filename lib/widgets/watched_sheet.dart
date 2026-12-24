@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
 import '../api_service.dart';
-import '../review.dart';
+
 
 /// Film detayındaki "İzlendi" kartı (web'deki kartın aynısı):
-/// - Yorum yoksa: puan (yarım yıldızlı) ve yorum isteğe bağlı. Kaydet filmi izlendi yapar,
+////  Puan (yarım yıldızlı) ve yorum isteğe bağlı. Kaydet filmi izlendi yapar,
 ///   puan seçildiyse yorumu da kaydeder. Yorum için puan gerekir.
-/// - İzlenmiş ama yorumsuzsa: "İzlendi işaretini kaldır".
-/// - Yorum varsa: puan ve yorum gösterilir; değiştirmek için yorum silinmeli.
+///  Bir filme birden fazla yorum yazılabilir ama puan tektir: daha önce puan verildiyse
+///   [myRating] seçili gelir, değiştirilirse bütün yorumlarda değişir.
+///  İzlenmiş ama puan/yorum yoksa: "İzlendi işaretini kaldır".
 /// Kapanınca gösterilecek mesajı döndürür (değişiklik yoksa null).
+
 Future<String?> showWatchedSheet(
   BuildContext context, {
   required int movieId,
   required bool isWatched,
-  Review? myReview,
+  double? myRating,
 }) =>
     showModalBottomSheet<String>(
       context: context,
@@ -20,19 +22,19 @@ Future<String?> showWatchedSheet(
       builder: (_) => _WatchedSheet(
         movieId: movieId,
         isWatched: isWatched,
-        myReview: myReview,
+        myRating: myRating,
       ),
     );
 
 class _WatchedSheet extends StatefulWidget {
   final int movieId;
   final bool isWatched;
-  final Review? myReview;
+  final double? myRating; // daha önce verdiği puan; null = hiç puan/yorum yok
 
   const _WatchedSheet({
     required this.movieId,
     required this.isWatched,
-    this.myReview,
+    this.myRating,
   });
 
   @override
@@ -42,7 +44,7 @@ class _WatchedSheet extends StatefulWidget {
 class _WatchedSheetState extends State<_WatchedSheet> {
   final _api = ApiService();
   final _comment = TextEditingController();
-  double? _rating; // null = puan seçilmedi
+  late double? _rating = widget.myRating; // null = puan seçilmedi
   bool _busy = false;
   String? _error;
 
@@ -91,7 +93,10 @@ class _WatchedSheetState extends State<_WatchedSheet> {
       if (rating == null) return 'Film izlendi olarak kaydedildi.';
       await _api.addReview(
           widget.movieId, rating, comment.isEmpty ? null : comment);
-      return comment.isEmpty ? 'Puanın kaydedildi.' : 'Yorumun eklendi.';
+      if (comment.isNotEmpty) return 'Yorumun eklendi.';
+      return widget.myRating == null
+          ? 'Puanın kaydedildi.'
+          : 'Puanın güncellendi.';
     });
   }
 
@@ -102,7 +107,7 @@ class _WatchedSheetState extends State<_WatchedSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final review = widget.myReview;
+    
 
     return Padding(
       // Klavye açılınca pencere yukarı kaysın
@@ -111,54 +116,33 @@ class _WatchedSheetState extends State<_WatchedSheet> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: review != null ? _reviewView(review) : _form(),
+        children: _form(),
       ),
     );
   }
 
-  List<Widget> _reviewView(Review review) {
-    final comment = review.comment;
-    return [
-      const _Title('İZLEDİN'),
-      const SizedBox(height: 8),
-      Row(
-        children: [
-          StarRating(value: review.rating),
-          const SizedBox(width: 8),
-          Text(_format(review.rating),
-              style: const TextStyle(color: Colors.grey)),
-        ],
-      ),
-      if (comment != null && comment.isNotEmpty) ...[
-        const SizedBox(height: 8),
-        Text(comment),
-      ],
-      const SizedBox(height: 12),
-      const Text(
-        'Değiştirmek için Yorumlar bölümünden kendi yorumunu sil.',
-        style: TextStyle(fontSize: 12, color: Colors.grey),
-      ),
-    ];
-  }
 
   List<Widget> _form() {
     final colors = Theme.of(context).colorScheme;
     final rating = _rating;
+    final rated = widget.myRating != null;
 
     return [
       _Title(widget.isWatched ? 'İZLEDİN' : 'İZLENDİ OLARAK KAYDET'),
       const SizedBox(height: 12),
-      const _Label('Puan', '(isteğe bağlı)'),
+      _Label(rated ? 'Puanın' : 'Puan',
+          rated ? '(değiştirebilirsin)' : '(isteğe bağlı)'),
       const SizedBox(height: 4),
       Row(
         children: [
           StarRating(
             value: rating ?? 0,
             size: 36,
-            // Aynı puana tekrar dokununca puan silinir
+            // Aynı puana tekrar dokununca puan silinir (kayıtlı puan silinemez, değişir)
             onChanged: _busy
                 ? null
-                : (v) => setState(() => _rating = v == rating ? null : v),
+                : (v) => setState(
+                    () => _rating = v == rating && !rated ? null : v),
           ),
           const SizedBox(width: 8),
           if (rating != null)
@@ -166,7 +150,7 @@ class _WatchedSheetState extends State<_WatchedSheet> {
         ],
       ),
       const SizedBox(height: 12),
-      const _Label('Yorum', '(isteğe bağlı, puanla birlikte)'),
+       _Label(rated ? 'Yeni yorum' : 'Yorum', '(isteğe bağlı, puanla birlikte)'),
       const SizedBox(height: 4),
       TextField(
         controller: _comment,
@@ -205,7 +189,7 @@ class _WatchedSheetState extends State<_WatchedSheet> {
               )
             : const Text('Kaydet'),
       ),
-      if (widget.isWatched)
+      if (widget.isWatched && !rated)
         TextButton(
           onPressed: _busy ? null : _unmark,
           child: const Text('İzlendi işaretini kaldır',

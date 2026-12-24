@@ -22,8 +22,8 @@ class ApiException implements Exception {
 }
 
 class ApiService {
-  // Android emülatörü bilgisayarın localhost'una 10.0.2.2 ile ulaşır
-  static const String baseUrl = 'http://localhost:5277';
+
+  static const String baseUrl = 'http://10.0.2.2:5277';
   static const Duration _timeout = Duration(seconds: 10);
   static const Map<String, String> _headers = {'Content-Type': 'application/json'};
 
@@ -417,7 +417,7 @@ class AdminUser{
   final bool isAdmin;
   final bool isMe;
   final int reviewCount;
-  final listCount;
+  final int listCount;
 
   AdminUser({
     required this.id,
