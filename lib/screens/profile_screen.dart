@@ -4,6 +4,7 @@ import '../auth_service.dart';
 import '../movie_list.dart';
 import '../user_profile.dart';
 import '../widgets/poster.dart';
+import '../widgets/tmdb_attribution.dart';
 import '../widgets/watchlist_section.dart';
 import 'edit_profile_page.dart';
 import 'list_detail_page.dart';
@@ -133,6 +134,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       style: TextStyle(color: Colors.red)),
                   onTap: AuthService.logout,
                 ),
+                const TmdbAttribution(),
               ],
             ),
           );
