@@ -127,7 +127,7 @@ class _AdminMovieFormPageState extends State<AdminMovieFormPage> {
         builder: (ctx, scroll) => ListView.separated(
           controller: scroll,
           itemCount: results.length,
-          separatorBuilder: (_, __) => const Divider(height: 1),
+          separatorBuilder: (_, _) => const Divider(height: 1),
           itemBuilder: (ctx, i) {
             final r = results[i];
             return ListTile(
@@ -137,7 +137,7 @@ class _AdminMovieFormPageState extends State<AdminMovieFormPage> {
                 child: r.posterUrl == null
                     ? const Icon(Icons.movie_outlined)
                     : Image.network(r.posterUrl!, fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const Icon(Icons.movie_outlined)),
+                        errorBuilder: (_, _, _) => const Icon(Icons.movie_outlined)),
               ),
               title: Text(r.title),
               subtitle: Text(r.alreadyAdded
